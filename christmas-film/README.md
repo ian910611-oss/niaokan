@@ -9,7 +9,8 @@
 ```sh
 node bake.js                 # 圖層 → art/，亮燈時間 → events.json
 python3 music.py out         # out/film.wav、out/loop.wav
-ffmpeg -i out/loop.wav -b:a 128k music.mp3
+ffmpeg -ss 0.25 -t 46.8 -i out/loop.wav -af afade=t=out:st=45.4:d=1.4,volume=2dB,alimiter=limit=0.95 -b:a 128k music.mp3
+(printf 'window.MUSIC = "'; base64 -w0 music.mp3; printf '";\n') > music.js
 node render.js frames        # 影片逐格
 ffmpeg -framerate 30 -i frames/f_%05d.jpg -i out/film.wav -vf hqdn3d=1.5:1.5:4:4,format=yuv420p -c:v libx264 -crf 23 -maxrate 4M -bufsize 8M -c:a aac -b:a 192k christmas.mp4
 ```

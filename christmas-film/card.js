@@ -22,19 +22,23 @@ async function load() {
 }
 
 /* ── sound ── */
-let ac, bus, wet, loop, muted = false, lastDing = 0;
+// Music is a plain <audio> element (it survives the iPhone ring switch and in-app browsers); the small bells use Web Audio.
+let ac, bus, wet, muted = false, lastDing = 0;
 const SCALE = [82, 84, 86, 89, 91, 94, 96, 98], hz = m => 440 * 2 ** ((m - 69) / 12);
-async function sound() {
-  if (ac) return; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+const tune = new Audio(); tune.loop = true; tune.preload = 'auto'; tune.setAttribute('playsinline', '');
+tune.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(window.MUSIC), ch => ch.charCodeAt(0))], { type: 'audio/mpeg' }));
+const icon = () => { const on = !muted && !tune.paused; $('mute').setAttribute('aria-pressed', !on); $('mute').setAttribute('aria-label', on ? '關閉聲音' : '開啟聲音'); };
+for (const n of ['play', 'playing', 'pause']) tune.addEventListener(n, icon);
+function bells() {
+  if (ac) { if (ac.state !== 'running') ac.resume().catch(() => {}); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   try {
-    if (navigator.audioSession) navigator.audioSession.type = 'playback';   // iPhone: play even with the ring switch off
-    ac = new AC(); ac.resume(); bus = ac.createGain(); bus.gain.value = muted ? 0 : 1; bus.connect(ac.destination);
+    ac = new AC(); ac.resume().catch(() => {}); bus = ac.createGain(); bus.gain.value = muted ? 0 : 1; bus.connect(ac.destination);
     const n = ac.sampleRate * 3, ir = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { y += (Math.random() * 2 - 1 - y) * .45; d[i] = y * Math.exp(-i / ac.sampleRate / .7); } }
     wet = ac.createConvolver(); wet.buffer = ir; const w = ac.createGain(); w.gain.value = .5; wet.connect(w).connect(bus);
-    const buf = await ac.decodeAudioData(await (await fetch('music.mp3')).arrayBuffer()), g = ac.createGain(); loop = ac.createBufferSource(); loop.buffer = buf; loop.loop = true; loop.loopStart = .25; loop.loopEnd = .25 + 46.8;
-    g.gain.setValueAtTime(0, ac.currentTime); g.gain.linearRampToValueAtTime(.8, ac.currentTime + 1.5); loop.connect(g).connect(bus); loop.start(0, .25);
-  } catch (e) { console.warn('sound unavailable', e); }
+  } catch (e) { console.warn('bells unavailable', e); }
 }
+function sound() { bells(); if (tune.paused) { const p = tune.play(); if (p) p.catch(() => {}); } }   // refused? the next touch tries again
 function ding(m, v = .1, at = 0, pan = 0) {
   if (!ac || !wet) return; const t = ac.currentTime + at, g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(); if (p.pan) p.pan.value = clamp(pan, -1, 1);
   for (const [k, a, d] of [[1, 1, 1.4], [3.01, .2, .5], [5.42, .08, .18]]) { const o = ac.createOscillator(), e = ac.createGain(); o.frequency.value = hz(m) * k; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(a * v, t + .004); e.gain.exponentialRampToValueAtTime(1e-4, t + d); o.connect(e).connect(g); o.start(t); o.stop(t + d + .05); }
@@ -112,11 +116,11 @@ $('c').addEventListener('touchmove', e => e.preventDefault(), { passive: false }
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => down = false);
 addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' || !phase) return; if (e.key.startsWith('Arrow')) { keys[e.key] = 1; e.preventDefault(); } if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (phase === 'wait') wake(); else if (phase === 'end') burst(VIS.ox + VIS.w * (.15 + Math.random() * .7), 120 + Math.random() * 330); } });
 addEventListener('keyup', e => delete keys[e.key]); addEventListener('blur', () => { keys = {}; down = false; }); addEventListener('resize', () => out && resize());
-// Safari only unlocks sound when a touch ends, so make sure of it there too
-for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => { if (ac && ac.state !== 'running') ac.resume(); });
-$('mute').onclick = () => { muted = !muted; if (bus) bus.gain.setTargetAtTime(muted ? 0 : 1, ac.currentTime, .08); $('mute').setAttribute('aria-pressed', muted); };
+// phones only unlock sound when a touch ends, so every touch retries until the music really plays
+for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, e => { if (phase && phase !== 'wait' && !(e.target.closest && e.target.closest('#mute'))) sound(); });
+$('mute').onclick = () => { if (tune.paused) { muted = false; sound(); } else muted = !muted; tune.muted = muted; if (bus) bus.gain.setTargetAtTime(muted ? 0 : 1, ac.currentTime, .08); icon(); };
 $('again').onclick = () => { reset(); $('c').focus(); };
-document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!tune.paused) { tune.pause(); tune.wasOn = true; } if (ac) ac.suspend(); } else if (tune.wasOn) { tune.wasOn = false; sound(); } });
 
 load().then(() => { LIVE = { cam: filmCam(0), spark: [0, 0], sky: true, snow: calm ? 90 : touch ? 260 : 460, trail, over: beacon }; reset(); LIVE.cam = liveCam(); place(LIVE.cam); document.body.classList.add('ready'); requestAnimationFrame(t => { last = t; tick(t); }); window.cardState = () => ({ phase, tau, lit, res, ms: slow * 1000, s, ox: VIS.ox }); })
   .catch(e => { console.error(e); $('fail').hidden = false; });
