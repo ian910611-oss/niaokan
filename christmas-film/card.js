@@ -27,6 +27,7 @@ const SCALE = [82, 84, 86, 89, 91, 94, 96, 98], hz = m => 440 * 2 ** ((m - 69) /
 async function sound() {
   if (ac) return; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';   // iPhone: play even with the ring switch off
     ac = new AC(); ac.resume(); bus = ac.createGain(); bus.gain.value = muted ? 0 : 1; bus.connect(ac.destination);
     const n = ac.sampleRate * 3, ir = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { y += (Math.random() * 2 - 1 - y) * .45; d[i] = y * Math.exp(-i / ac.sampleRate / .7); } }
     wet = ac.createConvolver(); wet.buffer = ir; const w = ac.createGain(); w.gain.value = .5; wet.connect(w).connect(bus);
@@ -102,6 +103,8 @@ addEventListener('pointermove', e => { if (phase && (down || e.pointerType === '
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => down = false);
 addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' || !phase) return; if (e.key.startsWith('Arrow')) { keys[e.key] = 1; e.preventDefault(); } if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (phase === 'wait') wake(); else if (phase === 'end') burst(VIS.ox + VIS.w * (.15 + Math.random() * .7), 120 + Math.random() * 330); } });
 addEventListener('keyup', e => delete keys[e.key]); addEventListener('blur', () => { keys = {}; down = false; }); addEventListener('resize', () => out && resize());
+// Safari only unlocks sound when a touch ends, so make sure of it there too
+for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => { if (ac && ac.state !== 'running') ac.resume(); });
 $('mute').onclick = () => { muted = !muted; if (bus) bus.gain.setTargetAtTime(muted ? 0 : 1, ac.currentTime, .08); $('mute').setAttribute('aria-pressed', muted); };
 $('again').onclick = () => { reset(); $('c').focus(); };
 document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
