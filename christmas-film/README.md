@@ -11,5 +11,5 @@ node bake.js                 # 圖層 → art/，亮燈時間 → events.json
 python3 music.py out         # out/film.wav、out/loop.wav
 ffmpeg -i out/loop.wav -b:a 128k music.mp3
 node render.js frames        # 影片逐格
-ffmpeg -framerate 30 -i frames/f_%05d.jpg -i out/film.wav -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a aac -b:a 192k christmas.mp4
+ffmpeg -framerate 30 -i frames/f_%05d.jpg -i out/film.wav -vf hqdn3d=1.5:1.5:4:4,format=yuv420p -c:v libx264 -crf 23 -maxrate 4M -bufsize 8M -c:a aac -b:a 192k christmas.mp4
 ```
