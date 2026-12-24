@@ -2,8 +2,8 @@
 'use strict';
 {
 const $ = i => document.getElementById(i), touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const HINT = { wait: '輕觸那顆星，喚醒它', fly: '帶著星光向右飛，把燈一盞一盞點亮', paint: '在樹上揮灑星光', end: '輕觸夜空，再許一個願' };
-let phase, tau, now = 0, s = { x: 0, y: 0 }, aim = { x: 0, y: 0 }, idle, helix, rise, lit, parts = [], par = 0, down = false, moved = false, res = 1, keys = {}, frames = 0, slow = 0, last = 0;
+const HINT = { wait: '輕觸那顆星，喚醒它', fly: '帶著星光向右飛，把燈一盞一盞點亮', paint: '揮灑星光，飛到樹頂', end: '輕觸夜空，再許一個願' };
+let phase, tau, view, now = 0, s = { x: 0, y: 0 }, aim = { x: 0, y: 0 }, idle, helix, rise, lit, parts = [], par = 0, down = false, moved = false, res = 1, keys = {}, frames = 0, slow = 0, last = 0;
 
 /* ── loading ── */
 async function load() {
@@ -48,25 +48,30 @@ function resize() {
   VIS.w = Math.min(W, H * asp); NARROW = VIS.w < 1250; CHILD[0] = TX - (NARROW ? 168 : 395); HAND[0] = CHILD[0] + 42; HAND[1] = NARROW ? 797 : 775;
   const k = Math.min(1, h * Math.min(devicePixelRatio || 1, 2) / H) * res; VIS.k = k; c.width = Math.round(VIS.w * k); c.height = Math.round(H * k); c.style.width = w + 'px'; c.style.height = h + 'px';
 }
-const liveCam = () => { const c = filmCam(tau); if (NARROW) c.z = Math.min(c.z, 1.0); c.x += par; return c; };
+const liveCam = () => { const c = filmCam(view); if (NARROW) c.z = Math.min(c.z, 1.0); c.x += par; return c; };
 function place(c) {                             // which slice of the stage a narrower screen sees
   const w = VIS.w, tx = proj(c, 1, TX, 0)[0], d = NARROW ? tx - 30 - w / 2 : tx + 235 - w;
-  VIS.ox = clamp(lerp(lerp(690 - w / 2, 960 - w / 2, ss(5, 9.5, tau)), d, ss(25, 28.4, tau)), 0, W - w);
+  VIS.ox = clamp(lerp(lerp(690 - w / 2, 960 - w / 2, ss(5, 9.5, view)), d, ss(25, 28.4, view)), 0, W - w);
 }
 const pathX = t => lerp(SX(t), VIS.ox + SX(t) * VIS.w / W, ss(4, 8, t));
 function go(p) { phase = p; $('hint').classList.remove('on'); const h = HINT[p]; if (h) setTimeout(() => { if (phase === p) { $('hint').textContent = h; $('hint').classList.add('on'); } }, p === 'end' ? 13500 : p === 'wait' ? 1800 : 500); document.body.dataset.phase = p; }
-function reset() { tau = 0; idle = 0; helix = 0; rise = 0; lit = 0; parts = []; par = 0; for (const l of [S.win, S.backWin]) l.forEach(w => w.on = 1e9); for (const l of [S.bulbs, S.balls]) l.forEach(b => b.on = 1e9); s = { x: 690, y: 300 }; aim = { ...s }; go('wait'); }
+function reset() { tau = view = 0; idle = 0; helix = 0; rise = 0; lit = 0; parts = []; par = 0; for (const l of [S.win, S.backWin]) l.forEach(w => w.on = 1e9); for (const l of [S.bulbs, S.balls]) l.forEach(b => b.on = 1e9); s = { x: 690, y: 300 }; aim = { ...s }; go('wait'); }
 function wake() { sound(); if (phase === 'wait') { tau = Math.max(tau, 3.35); go('fall'); [86, 91, 98].forEach((m, i) => ding(m, .1, i * .09)); } }
 
 function emit(x, y, n, spread, life) { const c = LIVE.cam, w = unproj(c, 1, x, y); for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = spread * Math.sqrt(Math.random()); parts.push({ x: w[0], y: w[1], vx: Math.cos(a) * v, vy: Math.sin(a) * v, b: now, l: life * (.4 + Math.random()), r: 3 + Math.random() * 7, p: Math.random() * TAU }); } if (parts.length > 420) parts.splice(0, parts.length - 420); }
 function burst(x, y) { emit(x, y, touch ? 46 : 70, 230, 1.9); parts.slice(-6).forEach(p => p.r *= 2.2); const i = (Math.random() * 4) | 0, pan = ((x - VIS.ox) / VIS.w) * 2 - 1; [0, 2, 4].forEach((d, k) => ding(SCALE[i + d], .09, k * .06, pan)); }
 function trail(c) { for (const p of parts) { const a = now - p.b; if (a > p.l) continue; const d = (1 - Math.exp(-a * 2.2)) / 2.2, f = 1 - a / p.l, P = proj(c, 1, p.x + p.vx * d + Math.sin(a * 3 + p.p) * 5, p.y + p.vy * d + 16 * a * a); spr(G, S.gGold, P[0], P[1], p.r * (.4 + f * .6), f * f * (.6 + .4 * Math.sin(a * 16 + p.p))); } }
 
+function beacon(c) {                            // a faint star at the treetop, asking to be lit
+  if (phase !== 'paint') return; const [x, y] = proj(c, 1, ...TOP), q = .5 + .5 * Math.sin(now * 2.6), r = (now * .55) % 1;
+  G.globalCompositeOperation = 'lighter'; spr(G, S.gGold, x, y, 46 + 16 * q, .4 + .3 * q); G.globalAlpha = .4 + .35 * q; starShape(G, x, y, 24 + 5 * q, 0, '#ffe2ab');
+  G.globalAlpha = .5 * (1 - r) * (1 - r); G.strokeStyle = '#ffd9a0'; G.lineWidth = 2; G.beginPath(); G.arc(x, y, 18 + 52 * r, 0, TAU); G.stroke(); G.globalAlpha = 1; G.globalCompositeOperation = 'source-over';
+}
 function light(list, p, R, c, x0, y0) {
   for (const w of list) { if (w.on < 1e8) continue; const P = proj(c, p, w.x, w.y); for (let i = 0; i <= 3; i++) if (Math.hypot(P[0] - lerp(x0, s.x, i / 3), (P[1] - lerp(y0, s.y, i / 3)) * .85) < R) { w.on = now + (w.seed || 0) * .25; chime(P[0]); break; } }
 }
 function step(dt) {
-  now += dt; idle += dt; const auto = idle > 6; let K = 9, tx = aim.x, ty = aim.y;
+  now += dt; idle += dt; const auto = !down && idle > (phase === 'paint' ? 25 : 12); let K = 9, tx = aim.x, ty = aim.y;
   if (keys.ArrowLeft || keys.ArrowRight || keys.ArrowUp || keys.ArrowDown) { idle = 0; moved = true; aim.x = clamp(aim.x + ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * 620 * dt, VIS.ox + 20, VIS.ox + VIS.w - 20); aim.y = clamp(aim.y + ((keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)) * 620 * dt, 90, 900); }
   if (phase === 'wait') { tau = Math.min(3.35, tau + dt); tx = 690; ty = 300; K = 30; }
   else if (phase === 'fall') { tau += dt; tx = pathX(tau); ty = SY(tau); K = 30; if (tau >= 10.8) { aim.x = s.x; aim.y = s.y; idle = 0; go('fly'); } }
@@ -78,12 +83,15 @@ function step(dt) {
   else if (phase === 'hand') { tau += dt; const h = proj(LIVE.cam, 1, ...HAND); tx = h[0]; ty = h[1] + Math.sin(now * 3) * 4; K = 3.6; if (tau >= 28.4) { aim.x = s.x; aim.y = s.y; idle = 0; go('paint'); } }
   else if (phase === 'paint') {
     if (auto) { helix = Math.min(1, helix + dt / 5.5); const q = proj(LIVE.cam, 1, ...treeAt(vOfU(helix), TH0 + helix * TAU * TURNS)); tx = q[0]; ty = q[1]; }
-    const f = Math.min(1, lit / .8); tau += (28.5 + 3.2 * f - tau) * Math.min(1, dt * 1.6); if (lit >= .8) { rise = 0; go('rise'); const top = 1 / TREE_H; [...S.bulbs, ...S.balls].forEach(b => { if (b.on > 1e8) b.on = now + (TREE_BASE - b.y) * top * .9; }); SCALE.forEach((m, i) => ding(m, .07, i * .1)); }
+    tau += (28.5 + 3 * lit - tau) * Math.min(1, dt * 1.6);
+    // the viewer sets the pace: nothing happens until the light itself touches the top of the tree
+    const top = proj(LIVE.cam, 1, ...TOP); if (Math.abs(s.x - top[0]) < 100 && s.y < top[1] + 75) { rise = 0; go('rise'); [...S.bulbs, ...S.balls].forEach(b => { if (b.on > 1e8) b.on = now + (b.y - TOP[1]) / TREE_H * 1.1; }); SCALE.forEach((m, i) => ding(m, .07, i * .05)); }
   }
-  else if (phase === 'rise') { rise += dt; const h = proj(LIVE.cam, 1, ...TOP); tx = h[0]; ty = h[1]; K = 3 + rise * 9; tau = Math.max(tau, lerp(tau, T_TOP, ss(0, 1.15, rise))); if (rise > 1.15) { tau = T_TOP; go('end'); [70, 77, 82, 86, 89, 94, 98].forEach((m, i) => ding(m, .13, i * .05, -.6 + .2 * i)); } }
+  else if (phase === 'rise') { rise += dt; const h = proj(LIVE.cam, 1, ...TOP); tx = h[0]; ty = h[1]; K = 16; tau = Math.max(tau, lerp(tau, T_TOP, ss(0, .3, rise))); if (rise > .3) { tau = T_TOP; go('end'); [70, 77, 82, 86, 89, 94, 98].forEach((m, i) => ding(m, .13, i * .05, -.6 + .2 * i)); } }
   else if (phase === 'end') { tau = Math.min(48.8, tau + dt); par += ((moved ? ((aim.x - VIS.ox) / VIS.w - .5) * 46 : 0) * ss(38, 42, tau) - par) * Math.min(1, dt * 2); }
 
-  const x0 = s.x, y0 = s.y, e = 1 - Math.exp(-dt * K); LIVE.cam = liveCam(); place(LIVE.cam);
+  const x0 = s.x, y0 = s.y, e = 1 - Math.exp(-dt * K); view = phase === 'paint' || phase === 'rise' || phase === 'end' ? view + (tau - view) * Math.min(1, dt * 1.6) : tau;
+  LIVE.cam = liveCam(); place(LIVE.cam);
   s.x += (tx - s.x) * e; s.y += (ty - s.y) * e;
   if (phase !== 'end') { LIVE.spark = unproj(LIVE.cam, 1, s.x, s.y); if (phase !== 'wait') emit(s.x, s.y, Math.min(5, (Math.random() + Math.hypot(s.x - x0, s.y - y0) / 14 + (phase === 'fly' || phase === 'fall' ? .5 : 0)) | 0), 24, 1.3); }
   else { LIVE.spark = TOP; if (down) emit(s.x, s.y, 2, 24, 1.2); }
@@ -100,6 +108,7 @@ function tick(ts) {
 const at = e => { const r = $('c').getBoundingClientRect(); aim.x = VIS.ox + clamp((e.clientX - r.left) / r.width) * VIS.w; aim.y = clamp((e.clientY - r.top) / r.height * H - (e.pointerType === 'touch' && phase !== 'end' ? 46 : 0), 60, 940); idle = 0; moved = true; };
 $('c').addEventListener('pointerdown', e => { down = true; const p = phase; at(e); if (p === 'wait') wake(); else { sound(); if (p === 'end' && tau > T_TOP + 1) { s.x = aim.x; s.y = aim.y; burst(aim.x, aim.y); } } });
 addEventListener('pointermove', e => { if (phase && (down || e.pointerType === 'mouse')) at(e); });
+$('c').addEventListener('touchmove', e => e.preventDefault(), { passive: false });   // a long upward stroke must never scroll or dismiss the page
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => down = false);
 addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' || !phase) return; if (e.key.startsWith('Arrow')) { keys[e.key] = 1; e.preventDefault(); } if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (phase === 'wait') wake(); else if (phase === 'end') burst(VIS.ox + VIS.w * (.15 + Math.random() * .7), 120 + Math.random() * 330); } });
 addEventListener('keyup', e => delete keys[e.key]); addEventListener('blur', () => { keys = {}; down = false; }); addEventListener('resize', () => out && resize());
@@ -109,6 +118,6 @@ $('mute').onclick = () => { muted = !muted; if (bus) bus.gain.setTargetAtTime(mu
 $('again').onclick = () => { reset(); $('c').focus(); };
 document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
 
-load().then(() => { LIVE = { cam: filmCam(0), spark: [0, 0], sky: true, snow: calm ? 90 : touch ? 260 : 460, trail }; reset(); LIVE.cam = liveCam(); place(LIVE.cam); document.body.classList.add('ready'); requestAnimationFrame(t => { last = t; tick(t); }); window.cardState = () => ({ phase, tau, lit, res, ms: slow * 1000, s, ox: VIS.ox }); })
+load().then(() => { LIVE = { cam: filmCam(0), spark: [0, 0], sky: true, snow: calm ? 90 : touch ? 260 : 460, trail, over: beacon }; reset(); LIVE.cam = liveCam(); place(LIVE.cam); document.body.classList.add('ready'); requestAnimationFrame(t => { last = t; tick(t); }); window.cardState = () => ({ phase, tau, lit, res, ms: slow * 1000, s, ox: VIS.ox }); })
   .catch(e => { console.error(e); $('fail').hidden = false; });
 }
