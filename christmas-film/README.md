@@ -13,3 +13,5 @@ ffmpeg -i out/loop.wav -b:a 128k music.mp3
 node render.js frames        # 影片逐格
 ffmpeg -framerate 30 -i frames/f_%05d.jpg -i out/film.wav -vf hqdn3d=1.5:1.5:4:4,format=yuv420p -c:v libx264 -crf 23 -maxrate 4M -bufsize 8M -c:a aac -b:a 192k christmas.mp4
 ```
+
+字體皆為 SIL Open Font License 1.1，只保留用到的字：Imperial Script（Robert Leuschke）、辰宇落雁體（Copyright (c) 2022, Wang, Li-Yu & Liu, Wei-Chen；`text.woff2` 為改名後的子集）、Noto Serif TC。授權全文：https://openfontlicense.org

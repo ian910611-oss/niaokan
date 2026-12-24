@@ -464,22 +464,28 @@ function paintSnow(c, t, z0, z1, n, seed) {
     let x = X - c.x * z * .95 - clk * 13 * z + Math.sin(clk * .8 + ph) * sw * z, y = Y + clk * v - c.y * z * .8; x = ((x % mw) + mw) % mw - 80; y = ((y % mh) + mh) % mh - 80;
     if (z > 1.9) spr(G, S.bokeh, x, y, 5.5 * z, .3 * al * vis); else spr(G, S.flake, x, y, 2.7 * z, al * vis * .9); }
 }
-const TO = '親愛的朋友', FROM = '美樺';          // new characters also need adding to fonts/text.woff2
-function greet(t) {                            // the recipient, beneath the waiting star
-  const a = ss(.5, 1.7, t) * (1 - ss(3.9, 5, t)); if (a <= 0) return; const fs = NARROW ? 38 : 46, w = fs * 1.42, x = 690 - (TO.length - 1) * w / 2;
-  G.save(); G.globalAlpha = a; G.textAlign = 'center'; G.font = `400 ${fs}px FilmText`; G.fillStyle = '#fff4df'; G.shadowColor = 'rgba(4,10,30,.85)'; G.shadowBlur = 16; [...TO].forEach((ch, i) => G.fillText(ch, x + i * w, 478 + (1 - a) * 8)); G.restore();
+const TO = '親愛的朋友', WISH = '願你今夜，有一盞燈為你亮著', FROM = '美樺';   // new characters also need adding to fonts/text.woff2
+// handwriting: the line appears behind a travelling point of light, as if the star were the pen
+function write(str, font, x, y, k, col, o = {}) {
+  if (k <= 0) return; const a = o.a === undefined ? 1 : o.a, fs = parseFloat(font.split(' ')[1]);
+  TG.globalCompositeOperation = 'source-over'; TG.clearRect(0, 0, W, H); TG.save(); TG.font = font; TG.textAlign = 'left'; TG.textBaseline = 'alphabetic';
+  const w = TG.measureText(str).width, x0 = o.align === 'center' ? x - w / 2 : o.align === 'right' ? x - w : x, soft = fs * .5, L = x0 - fs * .35, R = x0 + w + fs * .35, e = lerp(L, R + soft, k);
+  TG.fillStyle = col; TG.shadowColor = 'rgba(3,9,28,.9)'; TG.shadowBlur = 14; TG.fillText(str, x0, y); TG.shadowColor = `rgba(255,186,98,${o.glow || .25})`; TG.shadowBlur = fs * .22; TG.fillText(str, x0, y); TG.restore();
+  if (k < 1) { const g = TG.createLinearGradient(e - soft, y, e, y - soft * .35); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); TG.globalCompositeOperation = 'destination-in'; TG.fillStyle = g; TG.fillRect(0, 0, W, H); TG.globalCompositeOperation = 'source-over'; }
+  G.globalAlpha = a; G.drawImage(tmp, 0, 0, W, H); G.globalAlpha = 1;
+  if (k < 1) { const px = e - soft * .7, py = y - fs * .22 + Math.sin(k * w / fs * 5) * fs * .16, q = Math.sin(Math.PI * k) ** .4 * a; G.globalCompositeOperation = 'lighter'; spr(G, S.gWarm, px, py, fs * .8 + 20, .4 * q); spr(G, S.gGold, px, py, fs * .2 + 12, .9 * q); spr(G, S.gWhite, px, py, fs * .07 + 6, q); G.globalCompositeOperation = 'source-over'; }
 }
+const pen = (a, b, t) => { const x = clamp((t - a) / (b - a)); return x * .55 + x * x * (3 - 2 * x) * .45; };
 function text(t) {
-  greet(t);
-  const a0 = 40.6; if (t < a0) return;
-  const chars = [...'聖誕快樂'], size = NARROW ? 92 : 140, gap = NARROW ? 112 : 182, tw = gap * 3 + size, x0 = NARROW ? VIS.ox + (VIS.w - tw) / 2 : Math.max(168, VIS.ox + 60), y = NARROW ? 142 : 262;
-  const sh = ss(a0 - .6, a0 + 2, t) * .5, cx = x0 + tw / 2, g = G.createRadialGradient(0, 0, 0, 0, 0, tw * .85); g.addColorStop(0, `rgba(5,12,34,${sh})`); g.addColorStop(.5, `rgba(5,12,34,${sh * .6})`); g.addColorStop(1, 'rgba(5,12,34,0)');
-  G.save(); G.translate(cx, y - 10); G.scale(1, .42); G.fillStyle = g; G.fillRect(-tw, -tw, tw * 2, tw * 2); G.restore();
-  G.save(); G.textBaseline = 'alphabetic'; G.textAlign = 'left';
-  chars.forEach((ch, i) => { const k = ss(0, 1.7, t - a0 - i * .36); if (k <= 0) return; G.globalAlpha = k; G.font = `300 ${size}px FilmTitle`; G.shadowColor = `rgba(255,190,104,${.3 + .5 * (1 - k)})`; G.shadowBlur = 22 + 34 * (1 - k); if (k < 1) G.filter = `blur(${(1 - k) * 9}px)`; G.fillStyle = '#fff4df'; G.fillText(ch, x0 + i * gap, y + (1 - k) * 16); G.filter = 'none'; });
-  const b = ss(43, 45, t); if (b > 0) { const fs = NARROW ? 27 : 36; G.globalAlpha = b; G.shadowColor = 'rgba(4,10,30,.8)'; G.shadowBlur = 12; G.font = `400 ${fs}px FilmText`; G.fillStyle = '#f3efe6'; const s = [...'願你今夜，有一盞燈為你亮著'], w = (tw - fs - 6) / (s.length - 1); s.forEach((ch, i) => G.fillText(ch, x0 + 3 + i * w, y + (NARROW ? 58 : 80) + (1 - b) * 8)); }
-  const n = ss(44.6, 46.4, t); if (n > 0) { const fs = NARROW ? 30 : 42, w = fs * 1.3; G.globalAlpha = n; G.font = `400 ${fs}px FilmText`; G.fillStyle = '#ffd9a0'; [...FROM].reverse().forEach((ch, i) => G.fillText(ch, x0 + tw - fs - i * w, y + (NARROW ? 108 : 154) + (1 - n) * 8)); }
-  G.restore();
+  const N = NARROW;
+  if (t < 5) write(TO, `400 ${N ? 66 : 80}px FilmText`, 690, 482, pen(.5, 2.2, t), '#fff4df', { align: 'center', a: 1 - ss(3.9, 5, t) });
+  const a0 = 40.5; if (t < a0) return;
+  const fs = N ? 82 : 156, tw = fs * 5.58, x0 = N ? VIS.ox + (VIS.w - tw) / 2 + 4 : Math.max(172, VIS.ox + 60), y = N ? 118 : 236, cx = x0 + tw / 2;
+  const sh = ss(a0 - .6, a0 + 2, t) * .55, g = G.createRadialGradient(0, 0, 0, 0, 0, tw * .8); g.addColorStop(0, `rgba(5,12,34,${sh})`); g.addColorStop(.5, `rgba(5,12,34,${sh * .6})`); g.addColorStop(1, 'rgba(5,12,34,0)');
+  G.save(); G.translate(cx, y + 20); G.scale(1, .42); G.fillStyle = g; G.fillRect(-tw, -tw, tw * 2, tw * 2); G.restore();
+  write('Merry Christmas', `300 ${fs}px FilmTitle`, x0, y, pen(a0, 43.2, t), '#fff2d8', { glow: .45 });
+  write(WISH, `400 ${N ? 45 : 72}px FilmText`, cx, y + (N ? 74 : 112), pen(43.3, 45.6, t), '#fbf4e6', { align: 'center' });
+  write(FROM, `400 ${N ? 50 : 78}px FilmText`, x0 + tw * (N ? .98 : .93), y + (N ? 134 : 204), pen(45.8, 46.8, t), '#ffd9a0', { align: 'right' });
 }
 
 function frame(t, now = t) {
@@ -521,5 +527,5 @@ function frame(t, now = t) {
 }
 function cloud(k, c, t) { const y = 540 + (k.y - c.y) * k.p, w = 1000 * k.s, h = 420 * k.s; if (y < -h || y > H + h) return; const x = k.x - c.x * k.p - clk * 7 * k.p; G.save(); G.globalAlpha = k.a * (k.p > 1.2 ? .75 : 1) * (1 - ss(9.4, 11.6, t)); G.translate(x, y); if (k.f) G.scale(-1, 1); G.drawImage(S.clouds[k.k], -w / 2, -h / 2, w, h); G.restore(); }
 
-if (!CARD) window.ready = (async () => { await Promise.all([document.fonts.load('300 40px FilmTitle', '聖誕快樂'), document.fonts.load('400 40px FilmText', '願親美')]); build(); buildSprites(); initFrame(); return true; })();
+if (!CARD) window.ready = (async () => { await Promise.all([document.fonts.load('300 40px FilmTitle', 'Merry'), document.fonts.load('400 40px FilmText', '願親美')]); build(); buildSprites(); initFrame(); return true; })();
 window.shot = (t, q = .95) => { frame(t); return out.toDataURL('image/jpeg', q).slice(23); };

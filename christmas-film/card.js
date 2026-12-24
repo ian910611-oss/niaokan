@@ -17,7 +17,7 @@ async function load() {
     q.base = await createImageBitmap(c); if (n === 'main' || n === 'back') q.lit = await createImageBitmap(relit(g.getImageData(0, 0, c.width, c.height))); c.width = 0; tick();
   }), ...['cloud0', 'cloud1', 'cloud2', 'cloud3'].map(async (n, i) => { (S.clouds = S.clouds || [])[i] = await img(n + '.webp'); tick(); }), img('fog.webp').then(i => { S.fog = i; tick(); }), img('moon.webp').then(i => { S.moon = i; tick(); })]);
   Object.assign(S, { win: meta.win, backWin: meta.backWin, farWin: meta.farWin, smoke: meta.smoke, backSmoke: meta.backSmoke });
-  await Promise.all([document.fonts.load('300 40px FilmTitle', '聖'), document.fonts.load('400 40px FilmText', '願親美'), document.fonts.load('400 20px Hint', '輕')]);
+  await Promise.all([document.fonts.load('300 40px FilmTitle', 'Merry'), document.fonts.load('400 40px FilmText', '願親美'), document.fonts.load('400 20px Hint', '輕')]);
   buildSprites(); initFrame(); resize();
 }
 
