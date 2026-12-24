@@ -464,7 +464,7 @@ function paintSnow(c, t, z0, z1, n, seed) {
     let x = X - c.x * z * .95 - clk * 13 * z + Math.sin(clk * .8 + ph) * sw * z, y = Y + clk * v - c.y * z * .8; x = ((x % mw) + mw) % mw - 80; y = ((y % mh) + mh) % mh - 80;
     if (z > 1.9) spr(G, S.bokeh, x, y, 5.5 * z, .3 * al * vis); else spr(G, S.flake, x, y, 2.7 * z, al * vis * .9); }
 }
-const TO = '親愛的朋友', WISH = '願你今夜，有一盞燈為你亮著', FROM = '美樺';   // new characters also need adding to fonts/text.woff2
+const TO = '親愛的朋友', WISH = '願平安與喜樂，常在你身邊', FROM = '美樺';   // new characters also need adding to fonts/text.woff2
 // handwriting: the line appears behind a travelling point of light, as if the star were the pen
 function write(str, font, x, y, k, col, o = {}) {
   if (k <= 0) return; const a = o.a === undefined ? 1 : o.a, fs = parseFloat(font.split(' ')[1]);
